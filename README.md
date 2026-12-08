@@ -48,6 +48,47 @@ Without the administrator fields (or if they are refused) the web installer at
 `https://<host>/install/` stays available. Run it before anything else: until it
 is finished, anyone who can reach the address could set up DomainMOD.
 
+## Single sign-on (optional)
+
+DomainMOD can sign users in through an NS8 identity provider over OpenID
+Connect. On the **Settings** page, turn on **Single sign-on**, choose the
+provider and the user domain, and save. Any IdP module that advertises the
+`oidc` service works: `ns8-idp`, Keycloak and LemonLDAP::NG are the ones known
+to this module.
+
+The module takes care of everything on both sides:
+
+- it registers this instance as an OIDC client on the IdP, using the standard
+  `register-client` action (the client ID is the module ID, the callback is
+  `https://<host>/sso/callback.php`);
+- it binds the selected user domain to this module, if it is not already;
+- it writes the provider into DomainMOD through DomainMOD's own classes, so
+  the client secret is sealed with the installation's MFA key (the one in
+  `state/passwords.env`). The secret is never returned to the UI.
+
+HTTP to HTTPS redirection must be on: DomainMOD only signs in through SSO on
+an `https://` address.
+
+DomainMOD itself never gives the SSO account of an administrator the
+administrator role automatically. After the first setup, sign in with the
+administrator password, open your profile and link single sign-on there, or
+create the other users in DomainMOD (linking by email is enabled by the
+module). Keep at least one administrator who can sign in with a password.
+
+The same settings can be given from the CLI:
+
+    api-cli run configure-module --agent module/domainmod1 --data - <<EOF
+    {
+      "host": "domainmod.example.org",
+      "http2https": true,
+      "lets_encrypt": false,
+      "sso": {"enabled": true, "provider": "<module_uuid>", "domain": "dp.example.org"}
+    }
+    EOF
+
+`get-configuration` lists them under `sso`, with the available providers in
+`sso_providers`.
+
 ## Get the configuration
 
 You can retrieve the configuration with:

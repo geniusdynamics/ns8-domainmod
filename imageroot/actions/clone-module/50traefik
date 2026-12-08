@@ -12,5 +12,10 @@ configure_retval = agent.tasks.run(agent_id=os.environ['AGENT_ID'], action='conf
     "host": os.environ["TRAEFIK_HOST"],
     "http2https": os.environ.get("TRAEFIK_HTTP2HTTPS", "True") == "True",
     "lets_encrypt": False,
+    "sso": {
+        "enabled": os.environ.get("SSO_ENABLED") == "true",
+        "provider": os.environ.get("SSO_PROVIDER", ""),
+        "domain": os.environ.get("SSO_DOMAIN", ""),
+    },
 })
 agent.assert_exp(configure_retval['exit_code'] == 0, "The configure-module subtask failed!")
