@@ -35,6 +35,57 @@
         "installed": {
             "type": "boolean",
             "description": "DomainMOD is installed (the administrator account exists)"
+        },
+        "sso": {
+            "type": "object",
+            "description": "Single sign-on settings (the client secret is never returned)",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "domain": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "client_id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "sso_providers": {
+            "type": "array",
+            "description": "NS8 identity providers available for single sign-on",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "module": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "prefix": {
+                        "type": "string"
+                    },
+                    "domains": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -131,6 +131,60 @@
                 ref="adminPassword"
               />
             </template>
+            <!-- optional single sign-on through an NS8 identity provider -->
+            <h4 class="mg-bottom-sm">{{ $t("settings.sso") }}</h4>
+            <NsToggle
+              value="ssoEnabled"
+              :label="$t('settings.sso_enable')"
+              v-model="sso.enabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                <div class="mg-bottom-sm">{{ $t("settings.sso_tooltip") }}</div>
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <template v-if="sso.enabled">
+              <NsInlineNotification
+                v-if="!ssoProviders.length"
+                kind="warning"
+                :title="$t('settings.sso_no_providers')"
+                :showCloseButton="false"
+                class="mg-bottom"
+              />
+              <NsComboBox
+                v-model="sso.provider"
+                :title="$t('settings.sso_provider')"
+                :label="$t('settings.sso_select_provider')"
+                :options="ssoProviderOptions"
+                :invalid-message="$t(error.sso_provider)"
+                :disabled="stillLoading"
+                class="mg-bottom"
+                @change="sso.domain = ''"
+                ref="sso_provider"
+              />
+              <NsComboBox
+                v-if="sso.provider"
+                v-model="sso.domain"
+                :title="$t('settings.sso_domain')"
+                :label="$t('settings.sso_select_domain')"
+                :options="ssoDomainOptions"
+                :invalid-message="$t(error.sso_domain)"
+                :disabled="stillLoading"
+                class="mg-bottom"
+                ref="sso_domain"
+              />
+              <p class="mg-bottom">
+                {{ $t("settings.sso_callback") }}:
+                <code>{{ ssoCallbackUrl }}</code>
+              </p>
+            </template>
             <cv-row v-if="error.configureModule">
               <cv-column>
                 <NsInlineNotification
@@ -223,6 +277,12 @@ export default {
       adminUsername: "",
       adminEmail: "",
       adminPassword: "",
+      sso: {
+        enabled: false,
+        provider: "",
+        domain: "",
+      },
+      ssoProviders: [],
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isHttpToHttpsEnabled: true,
@@ -240,12 +300,55 @@ export default {
         admin_username: "",
         admin_email: "",
         admin_password: "",
+        sso: "",
+        sso_provider: "",
+        sso_domain: "",
         getStatus: false,
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    ssoProviderOptions() {
+      const options = this.ssoProviders.map((provider) => ({
+        name: provider.module,
+        label: `${provider.label} (${provider.module})`,
+        value: provider.id,
+      }));
+      // A saved provider that is stopped right now stays selectable
+      if (
+        this.sso.provider &&
+        !options.some((option) => option.value === this.sso.provider)
+      ) {
+        options.push({
+          name: this.sso.provider,
+          label: this.$t("settings.sso_provider_unavailable"),
+          value: this.sso.provider,
+        });
+      }
+      return options;
+    },
+    selectedSsoProvider() {
+      return this.ssoProviders.find(
+        (provider) => provider.id === this.sso.provider
+      );
+    },
+    ssoDomainOptions() {
+      const domains = this.selectedSsoProvider
+        ? [...this.selectedSsoProvider.domains]
+        : [];
+      if (this.sso.domain && !domains.includes(this.sso.domain)) {
+        domains.push(this.sso.domain);
+      }
+      return domains.map((domain) => ({
+        name: domain,
+        label: domain,
+        value: domain,
+      }));
+    },
+    ssoCallbackUrl() {
+      return "https://" + (this.host || "<host>") + "/sso/callback.php";
+    },
     stillLoading() {
       return (
         this.loading.getConfiguration ||
@@ -363,6 +466,10 @@ export default {
       this.isLetsEncryptEnabled = config.lets_encrypt;
       this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
       this.isHttpToHttpsEnabled = config.http2https;
+      this.sso.enabled = config.sso ? config.sso.enabled : false;
+      this.sso.provider = config.sso ? config.sso.provider : "";
+      this.sso.domain = config.sso ? config.sso.domain : "";
+      this.ssoProviders = config.sso_providers || [];
 
       this.loading.getConfiguration = false;
       this.focusElement("host");
@@ -380,6 +487,11 @@ export default {
         data.admin_email = this.adminEmail;
         data.admin_password = this.adminPassword;
       }
+      data.sso = {
+        enabled: this.sso.enabled,
+        provider: this.sso.provider,
+        domain: this.sso.domain,
+      };
       return data;
     },
     validateConfigureModule() {
@@ -414,6 +526,22 @@ export default {
           this.error.admin_password = "common.required";
           if (isValidationOk) {
             this.focusElement("adminPassword");
+          }
+          isValidationOk = false;
+        }
+      }
+      if (this.sso.enabled) {
+        if (!this.sso.provider) {
+          this.error.sso_provider = "common.required";
+          if (isValidationOk) {
+            this.focusElement("sso_provider");
+          }
+          isValidationOk = false;
+        }
+        if (!this.sso.domain) {
+          this.error.sso_domain = "common.required";
+          if (isValidationOk) {
+            this.focusElement("sso_domain");
           }
           isValidationOk = false;
         }

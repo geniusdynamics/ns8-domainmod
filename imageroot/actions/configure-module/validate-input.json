@@ -49,6 +49,26 @@
             "type": "string",
             "maxLength": 100,
             "description": "Email address of the administrator, also the system email address"
+        },
+        "sso": {
+            "type": "object",
+            "description": "Optional single sign-on through an NS8 identity provider",
+            "additionalProperties": false,
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "provider": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "module_uuid of the NS8 identity provider"
+                },
+                "domain": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "User domain served by the provider"
+                }
+            }
         }
     }
 }
