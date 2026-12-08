@@ -7,5 +7,17 @@
 
 set -e
 
-echo "Dumping kickstart postgres database"
-podman exec postgresql-app pg_dump -U postgres --format=c  kickstart > kickstart.pg_dump
+if ! systemctl --user -q is-active domainmod.service; then
+    exit 0
+fi
+
+echo "Dumping domainmod database" >&2
+podman exec mariadb-app mariadb-dump \
+        -uroot \
+        --databases domainmod \
+        --default-character-set=utf8mb4 \
+        --skip-dump-date \
+        --ignore-table=mysql.event \
+        --single-transaction \
+        --quick \
+        --add-drop-table  > domainmod.sql

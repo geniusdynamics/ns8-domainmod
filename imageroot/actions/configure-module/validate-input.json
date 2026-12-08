@@ -1,13 +1,16 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
+    "title": "Configure domainmod",
+    "$id": "http://nethserver.org/json-schema/task/input/domainmod/configure-module",
+    "description": "Configure domainmod",
     "examples": [
         {
-            "host": "kickstart.domain.org",
+            "host": "domainmod.domain.org",
             "http2https": true,
-            "lets_encrypt": true
+            "lets_encrypt": true,
+            "admin_username": "admin",
+            "admin_password": "a long secret password",
+            "admin_email": "admin@domain.org"
         }
     ],
     "type": "object",
@@ -17,7 +20,7 @@
     "properties": {
         "host": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
+            "description": "Host name for the application, like 'domainmod.domain.org'",
             "format": "hostname",
             "pattern": "\\."
         },
@@ -30,6 +33,22 @@
             "type": "boolean",
             "title": "HTTP to HTTPS redirection",
             "description": "Redirect all the HTTP requests to HTTPS"
+        },
+        "admin_username": {
+            "type": "string",
+            "maxLength": 30,
+            "description": "DomainMOD administrator, created on the first configuration only"
+        },
+        "admin_password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "description": "Password of the administrator (first configuration only, not stored)"
+        },
+        "admin_email": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Email address of the administrator, also the system email address"
         }
     }
 }

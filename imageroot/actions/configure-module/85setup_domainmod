@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# First configuration: run DomainMOD's web installer with the administrator
+# account from the request, so the public installer is never left open (see
+# ns8-matomo's 85setup_matomo). The installer is driven over the module's
+# local port; the password is not stored. Without an administrator account
+# the installer stays open and a warning says so.
+
+import http.cookiejar
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import agent
+
+data = json.load(sys.stdin)
+host = os.environ.get("TRAEFIK_HOST", "")
+base_url = "http://127.0.0.1:" + os.environ["TCP_PORT"]
+
+
+def is_installed(path):
+    # /install/ redirects to /install/language/ until DomainMOD is installed,
+    # then to / (installCheck())
+    return not path.startswith("/install/")
+
+
+class Installer:
+    def __init__(self, host):
+        self.host = host
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def request(self, path, form=None, referer=None):
+        headers = {"Host": self.host}
+        if referer:
+            headers["Referer"] = referer
+        body = None
+        if form is not None:
+            body = urllib.parse.urlencode(form).encode()
+        req = urllib.request.Request(base_url + path, data=body, headers=headers)
+        with self.opener.open(req, timeout=300) as resp:
+            return urllib.parse.urlparse(resp.geturl()).path, resp.read().decode("utf-8", "replace")
+
+    @staticmethod
+    def token(page):
+        match = re.search(r'name="csrf_token" value="([^"]+)"', page)
+        if not match:
+            raise RuntimeError("no security token in the installer page")
+        return match.group(1)
+
+    def step(self, path, fields, expect):
+        path_now, page = self.request(path)
+        fields = dict(fields)
+        fields["csrf_token"] = self.token(page)
+        path_now, page = self.request(path, fields)
+        if not path_now.startswith(expect):
+            raise RuntimeError(f"installer step {path} failed: ended on {path_now}")
+        return path_now, page
+
+
+def wait_ready(timeout=300):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            req = urllib.request.Request(base_url + "/install/", headers={"Host": host})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return urllib.parse.urlparse(resp.geturl()).path
+        except urllib.error.HTTPError:
+            pass  # answers, but with an error page: retry
+        except Exception:
+            pass
+        time.sleep(3)
+    raise TimeoutError("DomainMOD does not answer")
+
+
+path = wait_ready()
+if is_installed(path):
+    print("DomainMOD is already installed", file=sys.stderr)
+    sys.exit(0)
+
+login = (data.get("admin_username") or "").strip()
+password = data.get("admin_password") or ""
+email = (data.get("admin_email") or "").strip()
+if not (login and password and email):
+    print(agent.SD_WARNING + "DomainMOD is not installed yet: set the administrator account in the module "
+          "settings, or finish the web installer at https://" + host + "/", file=sys.stderr)
+    sys.exit(0)
+
+inst = Installer(host)
+
+# The steps of DomainMOD's installer, in its order (install/language,
+# currency, timezone, administrator, email-system, ready). The requirements
+# page between language and currency only shows a checklist and takes no
+# input, so it is skipped. Each POST is checked to have landed on the next
+# step, so a refused value fails here instead of after a half-run.
+inst.step("/install/language/", {"new_language": "en_US.UTF-8"}, "/install/requirements/")
+inst.step("/install/currency/", {"new_currency": "USD"}, "/install/timezone/")
+inst.step("/install/timezone/", {"new_timezone": "UTC"}, "/install/administrator/")
+inst.step("/install/administrator/", {
+    "new_admin_first_name": "DomainMOD",
+    "new_admin_last_name": "Administrator",
+    "new_admin_username": login,
+    "new_admin_email": email,
+    "new_admin_password": password,
+    "new_admin_password_confirmation": password,
+}, "/install/email-system/")
+inst.step("/install/email-system/", {"new_system_email": email}, "/install/ready/")
+
+# The ready form redirects to go.php, which writes the database. Its Referer
+# becomes the installation's full URL (see go.php), so it carries the public
+# address the administrator will use, not the local port.
+path_now, page = inst.request("/install/ready/")
+scheme = "https" if os.environ.get("TRAEFIK_HTTP2HTTPS", "True") == "True" else "http"
+inst.request("/install/ready/", {"csrf_token": inst.token(page)},
+             referer=f"{scheme}://{host}/install/ready/")
+
+if not is_installed(wait_ready()):
+    agent.set_status("validation-failed")
+    print("DomainMOD installation failed", file=sys.stderr)
+    sys.exit(1)
+
+agent.set_env("DOMAINMOD_INSTALLED", "1")
+print("DomainMOD installed, administrator: " + login, file=sys.stderr)

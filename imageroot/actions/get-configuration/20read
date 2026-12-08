@@ -9,9 +9,12 @@
 # Read configuration
 #
 
+import json
 import os
 import sys
-import json
+import urllib.parse
+import urllib.request
+
 import agent
 
 # Prepare return variable
@@ -21,6 +24,26 @@ config = {}
 config["host"] = os.getenv("TRAEFIK_HOST","")
 config["http2https"] = os.getenv("TRAEFIK_HTTP2HTTPS") == "True"
 config["lets_encrypt"] = agent.get_route(os.environ['MODULE_ID']).get('lets_encrypt', False)
+
+
+def is_installed():
+    """Whether DomainMOD's installer has run: /install/ redirects to / once it has."""
+    if os.getenv("DOMAINMOD_INSTALLED") == "1":
+        return True
+    host = os.getenv("TRAEFIK_HOST", "")
+    if not host:
+        return False
+    try:
+        req = urllib.request.Request(
+            "http://127.0.0.1:" + os.environ["TCP_PORT"] + "/install/",
+            headers={"Host": host})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return not urllib.parse.urlparse(resp.geturl()).path.startswith("/install/")
+    except Exception:
+        return False  # services down, or not installed yet
+
+
+config["installed"] = is_installed()
 
 # Dump the configuration to stdout
 json.dump(config, fp=sys.stdout)

@@ -6,12 +6,17 @@
 #
 
 import json
+import os
+import pathlib
+import secrets
 import sys
+
 import agent
 
 # Try to parse the stdin as JSON.
 # If parsing fails, output everything to stderr
 data = json.load(sys.stdin)
+
 # Setup default values
 host = data.get("host")
 h2hs = data.get("http2https", True)
@@ -19,22 +24,52 @@ h2hs = data.get("http2https", True)
 agent.set_env("TRAEFIK_HOST", host)
 agent.set_env("TRAEFIK_HTTP2HTTPS", h2hs)
 
+state_dir = os.environ["AGENT_STATE_DIR"]
 
-#This is specific to you module, so you need to change it accordingly.
-# we read a json stdin {"vars1":true, "var2":"foo", "vars3": 3} and we writ it to .config/state/environment
-# Upper case to set environment variable and minor case to read from stdin
+# Passwords and keys live in state/passwords.env (mode 0600): agent.set_env()
+# would write them to Redis, readable by every module on the node. The file is
+# created once and then kept: configure-module runs again on every settings
+# save, and restore/clone bring the file back with the backup.
+# DOMAINMOD_PASSWORD is also the MariaDB account's password: the DomainMOD
+# entrypoint writes it into config.inc.php unescaped, so it must stay limited
+# to letters and digits (hence token_hex).
+passwords_path = os.path.join(state_dir, "passwords.env")
+if not os.path.exists(passwords_path):
+    db_password = secrets.token_hex(16)
+    passwords = {
+        "MARIADB_ROOT_PASSWORD": secrets.token_hex(16),
+        "MARIADB_PASSWORD": db_password,
+        "DOMAINMOD_PASSWORD": db_password,
+        # Encrypts users' MFA secrets and saved credentials: losing it makes
+        # them unreadable, so it is backed up with passwords.env
+        "DOMAINMOD_SECRET_KEY": secrets.token_hex(32),
+    }
+    fd = os.open(passwords_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        for name, value in passwords.items():
+            f.write(f"{name}={value}\n")
 
-# this values must exists in the json stdin
-# agent.set_env("MAIL_SERVER", data["mail_server"])
-# agent.set_env("LDAP_DOMAIN", data["ldap_domain"])
+# MariaDB settings. The passwords are injected from passwords.env by the unit.
+database_env = {
+    "MARIADB_DATABASE": "domainmod",
+    "MARIADB_USER": "domainmod",
+    "MARIADB_AUTO_UPGRADE": "1",
+}
+agent.write_envfile("database.env", database_env)
 
-# you can add default values for the following variables
-# agent.set_env("MAIL_DOMAIN",data.get("mail_domain",""))
-# agent.set_env("WOWORKERSCOUNT",data.get("workers_count",3))
-# agent.set_env("AUXILIARYACCOUNT",data.get("auxiliary_account",True))
-# agent.set_env("ACTIVESYNC",data.get("activesync",False))
+# Settings of the DomainMOD container. Its entrypoint writes config.inc.php
+# from these on every start.
+try:
+    tz = str(pathlib.Path("/etc/localtime").resolve().relative_to("/usr/share/zoneinfo"))
+except ValueError:
+    tz = "UTC"
 
-
-# Make sure everything is saved inside the environment file
-# just before starting systemd unit
-#agent.dump_env()
+app_env = {
+    "DOMAINMOD_DATABASE_HOST": "mariadb-app",
+    "DOMAINMOD_DATABASE": "domainmod",
+    "DOMAINMOD_USER": "domainmod",
+    "PUID": "1000",
+    "PGID": "1000",
+    "TZ": tz,
+}
+agent.write_envfile("app.env", app_env)

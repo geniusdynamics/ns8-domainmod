@@ -1,0 +1,38 @@
+#
+# Copyright (C) 2022 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman domainmod-app.service
+BindsTo=domainmod.service
+After=domainmod.service mariadb-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+EnvironmentFile=%S/state/app.env
+# Holds DOMAINMOD_PASSWORD and DOMAINMOD_SECRET_KEY: never written to Redis
+EnvironmentFile=%S/state/passwords.env
+WorkingDirectory=%S/state
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/domainmod-app.pid %t/domainmod-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/domainmod-app.pid \
+    --cidfile %t/domainmod-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/domainmod.pod-id --replace -d --name domainmod-app \
+    --env=DOMAINMOD_DATABASE_HOST --env=DOMAINMOD_DATABASE --env=DOMAINMOD_USER \
+    --env=DOMAINMOD_PASSWORD --env=DOMAINMOD_SECRET_KEY \
+    --env=PUID --env=PGID --env=TZ \
+    --volume domainmod-app:/var/www/html:Z \
+    ${DOMAINMOD_IMAGE}
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/domainmod-app.ctr-id -t 10
+ExecReload=/usr/bin/podman kill -s HUP domainmod-app
+SyslogIdentifier=%u
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/domainmod-app.ctr-id
+PIDFile=%t/domainmod-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

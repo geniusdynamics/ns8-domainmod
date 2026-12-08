@@ -8,30 +8,31 @@
 set -e -o pipefail
 exec 1>&2 # Redirect any output to the journal (stderr)
 
-mkdir -vp restore
-cat - >restore/kickstart_restore.sh <<'EOS'
-# Read dump file from standard input:
-pg_restore --no-owner --no-privileges -U postgres -d kickstart
-ec=$?
+# Prepare an initialization script that restores the dump file
+mkdir -vp initdb.d
+mv -v domainmod.sql initdb.d
+# Do the bash file to restore and exit once done
+cat - >initdb.d/zz_domainmod_restore.sh <<'EOS'
+# Print additional information:
+mariadb --version
+# The script is sourced, override entrypoint args and exit:
+set -- true
 docker_temp_server_stop
-exit $ec
+exit 0
 EOS
 
-# Override the image /docker-entrypoint-initdb.d contents, to restore the
-# DB dump file. The container will be stopped at the end
+# once we exit we remove initdb.d
+trap 'rm -rfv initdb.d/' EXIT
 
+# We start a container to initiate a database and load the dump: at the end
+# of zz_domainmod_restore.sh the dump is loaded and we exit the container
 podman run \
-    --rm \
-    --interactive \
-    --network=none \
-    --volume=./restore:/docker-entrypoint-initdb.d/:Z \
-    --volume=postgres-data:/var/lib/postgresql/data:Z \
-    --replace --name=restore_db \
-    --env POSTGRES_USER=postgres \
-    --env POSTGRES_PASSWORD=Nethesis,1234 \
-    --env POSTGRES_DB=kickstart \
-    --env TZ=UTC \
-    "${POSTGRES_IMAGE}" < kickstart.pg_dump
-
-# If the restore is successful, clean up:
-rm -rfv restore/ kickstart.pg_dump
+	--rm \
+	--interactive \
+	--network=none \
+	--volume=./initdb.d:/docker-entrypoint-initdb.d:z \
+	--volume mysql-data:/var/lib/mysql/:Z \
+	--env-file database.env \
+	--env-file passwords.env \
+	--replace --name=restore_db \
+	${MARIADB_IMAGE}

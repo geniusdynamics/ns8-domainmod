@@ -1,19 +1,22 @@
 {
-  "name": "kickstart",
+  "name": "domainmod",
   "description": {
-    "en": "My kickstart module"
+    "en": "DomainMOD is a self-hosted application to manage your domains and other internet assets in a central location."
   },
-  "categories": [],
+  "categories": [
+    "office",
+    "productivity"
+  ],
   "authors": [
     {
-      "name": "Name Surname",
-      "email": "author@yourmail.org"
+      "name": "Genius Dynamics",
+      "email": "support@genius.ke"
     }
   ],
   "docs": {
-    "documentation_url": "https://docs.kickstart.com/",
-    "bug_url": "https://github.com/NethServer/dev",
-    "code_url": "https://github.com/author/ns8-kickstart"
+    "documentation_url": "https://domainmod.org/docs/userguide/",
+    "bug_url": "https://github.com/geniusdynamics/ns8-domainmod/issues",
+    "code_url": "https://github.com/geniusdynamics/ns8-domainmod"
   },
-  "source": "ghcr.io/nethserver/kickstart"
+  "source": "ghcr.io/geniusdynamics/domainmod"
 }

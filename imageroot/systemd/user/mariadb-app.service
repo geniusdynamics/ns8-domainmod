@@ -1,0 +1,40 @@
+#
+# Copyright (C) 2022 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman mariadb-app.service
+BindsTo=domainmod.service
+After=domainmod.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+EnvironmentFile=%S/state/database.env
+# Holds MARIADB_ROOT_PASSWORD and MARIADB_PASSWORD: never written to Redis
+EnvironmentFile=%S/state/passwords.env
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/mariadb-app.pid %t/mariadb-app.ctr-id
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/mariadb-app.pid \
+    --cidfile %t/mariadb-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/domainmod.pod-id --replace -d --name mariadb-app \
+    --env=MARIADB_ROOT_PASSWORD --env=MARIADB_PASSWORD \
+    --env=MARIADB_DATABASE --env=MARIADB_USER --env=MARIADB_AUTO_UPGRADE \
+    --volume mysql-data:/var/lib/mysql/:Z \
+    ${MARIADB_IMAGE}
+# Keep the root password out of the process arguments: write it into the
+# container's client configuration once, then ping without it.
+ExecStartPost=/bin/bash -c 'printf "[client]\npassword=%s\n" "$MARIADB_ROOT_PASSWORD" | podman exec -i mariadb-app tee /root/.my.cnf >/dev/null'
+ExecStartPost=/bin/bash -c 'until podman exec mariadb-app mariadb-admin ping --silent; do sleep 2; done'
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/mariadb-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/mariadb-app.ctr-id
+ExecReload=/usr/bin/podman kill -s HUP mariadb-app
+SyslogIdentifier=%u
+PIDFile=%t/mariadb-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target
