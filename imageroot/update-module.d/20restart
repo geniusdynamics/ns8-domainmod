@@ -12,4 +12,6 @@ set -e
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
-systemctl --user try-restart kickstart.service
+if systemctl --user -q is-active domainmod.service; then
+    systemctl --user restart domainmod.service mariadb-app.service domainmod-app.service
+fi
