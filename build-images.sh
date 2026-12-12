@@ -18,7 +18,7 @@ reponame="domainmod"
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.36.0
 # renovate: datasource=docker packageName=docker.io/domainmod/domainmod
-DOMAINMOD_VERSION=5.0.0
+DOMAINMOD_VERSION=5.01.0
 # renovate: datasource=docker packageName=docker.io/library/mariadb
 MARIADB_VERSION=11.8.10
 
