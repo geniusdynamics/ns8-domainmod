@@ -65,7 +65,10 @@ def _query_json(sql):
     env["MYSQL_PWD"] = settings["password"]
     cmd = [
         "podman", "exec", "-i", "--env=MYSQL_PWD", "mariadb-app",
-        "mariadb",
+        # --no-defaults: ignore /root/.my.cnf written by mariadb-app.service
+        # for root; podman exec runs as root and that file holds the root
+        # password, which is not valid for the domainmod user.
+        "mariadb", "--no-defaults",
         "--batch", "--raw", "--skip-column-names",
         "--default-character-set=utf8mb4",
         f"--user={settings['user']}",
