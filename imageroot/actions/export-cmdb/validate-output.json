@@ -1,0 +1,110 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "CMDB Source Contract v1.0 payload",
+    "$id": "http://nethserver.org/json-schema/task/output/domainmod/export-cmdb",
+    "description": "Canonical CMDB assets exported by DomainMOD",
+    "type": "object",
+    "required": [
+        "schema_version",
+        "source",
+        "assets"
+    ],
+    "additionalProperties": false,
+    "properties": {
+        "schema_version": {
+            "type": "string",
+            "enum": [
+                "1.0"
+            ]
+        },
+        "source": {
+            "type": "object",
+            "required": [
+                "agent_id",
+                "module_id",
+                "provider"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "agent_id": {
+                    "type": "string"
+                },
+                "module_id": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string",
+                    "enum": [
+                        "domainmod"
+                    ]
+                }
+            }
+        },
+        "suppliers": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "assets": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "external_id",
+                    "itemtype",
+                    "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "external_id": {
+                        "type": "string"
+                    },
+                    "itemtype": {
+                        "type": "string",
+                        "enum": [
+                            "Domain",
+                            "Certificate",
+                            "Computer",
+                            "NetworkEquipment",
+                            "Software",
+                            "Appliance"
+                        ]
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "supplier": {
+                        "type": "string"
+                    },
+                    "date_expiration": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "comment": {
+                        "type": "string"
+                    },
+                    "alert_on_expiry": {
+                        "type": "boolean"
+                    },
+                    "attributes": {
+                        "type": "object",
+                        "additionalProperties": true
+                    }
+                }
+            }
+        }
+    }
+}

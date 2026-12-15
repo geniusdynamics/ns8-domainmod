@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Expose export-cmdb to the cmdbreader role and advertise this module as a
+# CMDB source (ns8-cmdb-sync discovers module/<id>/srv/api/cmdb-source).
+
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.environ.get("AGENT_INSTALL_DIR", ""), "pypkg"))
+import domainmod_cmdb  # noqa: E402
+
+domainmod_cmdb.register_source()

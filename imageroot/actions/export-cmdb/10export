@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# CMDB Source Contract v1.0: return active domains and SSL certificates as
+# canonical assets. Read-only and never exposes the database credentials.
+# Diagnostics go to stderr; stdout is the contract JSON.
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.environ.get("AGENT_INSTALL_DIR", ""), "pypkg"))
+import domainmod_cmdb  # noqa: E402
+
+# Accepts the optional "since" hint; v1.0 always exports the full active set.
+try:
+    request = json.load(sys.stdin)
+except ValueError:
+    request = {}
+
+try:
+    payload = domainmod_cmdb.export_payload()
+except Exception as exc:  # noqa: BLE001
+    print(f"export-cmdb failed: {exc}", file=sys.stderr)
+    sys.exit(1)
+
+json.dump(payload, fp=sys.stdout)

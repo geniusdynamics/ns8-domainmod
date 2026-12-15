@@ -37,6 +37,23 @@ Check if domainmod works as expected
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
 
+Check if domainmod exports CMDB assets
+    # Runs the real DomainMOD schema queries inside mariadb-app even when the
+    # inventory is empty, and checks the contract metadata and registration.
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/export-cmdb --data '{}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    ${payload} =    Evaluate    json.loads('''${output}''')    modules=json
+    Should Be Equal    ${payload}[schema_version]    1.0
+    Should Be Equal    ${payload}[source][provider]    domainmod
+    Should Be Equal    ${payload}[source][module_id]    ${module_id}
+    Should Be Equal    ${payload}[source][agent_id]    module/${module_id}
+    Should Be Empty    ${payload}[suppliers]
+    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import agent,os; r=agent.redis_connect(use_replica=True); aid="module/"+os.environ["MODULE_ID"]; print(bool(r.sismember(aid+"/roles/cmdbreader","export-cmdb")), r.hget(aid+"/srv/api/cmdb-source","provider"), r.hget(aid+"/srv/api/cmdb-source","schema_version"), r.hget(aid+"/srv/api/cmdb-source","api"))'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    Should Be Equal    ${output}    True domainmod 1.0 actions
+
 Check if domainmod is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False
