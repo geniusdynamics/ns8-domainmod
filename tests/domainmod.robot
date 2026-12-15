@@ -49,7 +49,7 @@ Check if domainmod exports CMDB assets
     Should Be Equal    ${payload}[source][module_id]    ${module_id}
     Should Be Equal    ${payload}[source][agent_id]    module/${module_id}
     Should Be Empty    ${payload}[suppliers]
-    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import agent,os; r=agent.redis_connect(use_replica=True); aid="module/"+os.environ["MODULE_ID"]; print(r.sismember(aid+"/roles/cmdbreader","export-cmdb"), r.hget(aid+"/srv/api/cmdb-source","provider"), r.hget(aid+"/srv/api/cmdb-source","schema_version"), r.hget(aid+"/srv/api/cmdb-source","api"))'
+    ${output}  ${rc} =    Execute Command    runagent -m ${module_id} python3 -c 'import agent,os; r=agent.redis_connect(use_replica=True); aid="module/"+os.environ["MODULE_ID"]; print(bool(r.sismember(aid+"/roles/cmdbreader","export-cmdb")), r.hget(aid+"/srv/api/cmdb-source","provider"), r.hget(aid+"/srv/api/cmdb-source","schema_version"), r.hget(aid+"/srv/api/cmdb-source","api"))'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0    ${output}
     Should Be Equal    ${output}    True domainmod 1.0 actions
