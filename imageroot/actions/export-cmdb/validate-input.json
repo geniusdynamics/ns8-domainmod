@@ -1,0 +1,14 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Export DomainMOD assets for ns8-cmdb-sync",
+    "$id": "http://nethserver.org/json-schema/task/input/domainmod/export-cmdb",
+    "description": "CMDB Source Contract v1.0 input",
+    "type": "object",
+    "properties": {
+        "since": {
+            "type": "string",
+            "description": "Optional ISO-8601 timestamp hint (v1.0 exports the full active inventory)"
+        }
+    },
+    "additionalProperties": false
+}

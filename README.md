@@ -89,6 +89,38 @@ The same settings can be given from the CLI:
 `get-configuration` lists them under `sso`, with the available providers in
 `sso_providers`.
 
+## CMDB export (ns8-cmdb-sync)
+
+The module implements the NS8 CMDB Source Contract v1.0 so that
+[`ns8-cmdb-sync`](https://github.com/geniusdynamics/ns8-cmdb-sync) can
+synchronize active domains and SSL certificates into GLPI (or another CMDB
+supported by the hub):
+
+- `imageroot/actions/export-cmdb/` returns a canonical JSON payload with one
+  `Domain` asset per active domain (registrar as supplier, expiry date,
+  notes, auto-renew/privacy attributes) and one `Certificate` asset per
+  active SSL certificate (provider as supplier, expiry date, notes and type).
+- The action is exposed to the `cmdbreader` role only; the hub declares
+  `domainmod@any:cmdbreader` in its image label, so NS8 grants the role
+  through the normal authorization mechanism. The MariaDB password never
+  leaves the module.
+- `imageroot/actions/create-module/20cmdb_source` (and the update hook
+  `update-module.d/10cmdb_source` for existing installations) creates the
+  role and publishes the service record
+  `module/<instance>/srv/api/cmdb-source` (`provider=domainmod`,
+  `schema_version=1.0`).
+- The hub discovers the module automatically; no DomainMOD UI setting or
+  restart is needed after configuring the hub.
+
+Test the export on a configured instance:
+
+```bash
+api-cli run module/domainmod1/export-cmdb --data '{}'
+```
+
+The contract is documented in `ns8-cmdb-sync`'s
+`CMDB-SOURCE-CONTRACT.md`.
+
 ## Get the configuration
 
 You can retrieve the configuration with:
